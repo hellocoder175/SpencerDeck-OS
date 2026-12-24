@@ -1,0 +1,4 @@
+name: Notepad
+verified: True
+entry: spencer_notes.py
+age: 3

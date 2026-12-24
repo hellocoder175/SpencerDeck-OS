@@ -1,0 +1,3 @@
+name: Wallpaper Studio
+verified: True
+age_rating: 3
