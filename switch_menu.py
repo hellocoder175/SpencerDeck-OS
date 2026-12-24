@@ -4,7 +4,12 @@ from sd_signin import run_signin_screen
 from sd_games import scan_games, pegi_color, ask_parental_pin
 from sd_dock import render_dock, toggle_wifi, launch_upload_server
 from sd_logo import show_launch_screen
+try:
+    from sd_sfx import play_tick, play_select, play_back
+except Exception:
+    play_tick = play_select = play_back = lambda: None
 
+OS_VERSION = "v2.1"
 WALL_PATH = os.path.expanduser("~/spencer_wallpaper.png")
 
 def launch_app(script_path, W, H, app_name=""):
@@ -17,12 +22,11 @@ def launch_app(script_path, W, H, app_name=""):
     surf = pygame.display.get_surface()
     if surf: show_launch_screen(surf, W, H, app_name)
     proc = subprocess.Popen([py, script_path], cwd=folder)
-    pygame.time.wait(500)
-    pygame.event.pump()
+    pygame.time.wait(500); pygame.event.pump()
     res_code = proc.wait()
     screen = pygame.display.set_mode((W, H), pygame.FULLSCREEN)
     if res_code == 42:
-        show_launch_screen(screen, W, H, "Updated SpencerDeck OS")
+        show_launch_screen(screen, W, H, f"SpencerDeck {OS_VERSION}")
         pygame.quit(); os.execv(py, [py, os.path.abspath(__file__)])
     screen.fill((0, 0, 0)); pygame.display.flip()
     return screen
@@ -47,6 +51,7 @@ def main():
 
     def run_dock_action(idx):
         nonlocal screen, games, dark, use_wall, user, toast, toast_t
+        play_select()
         if idx == 0: screen = launch_app("/home/spencer/games/SpencerDeck_ai/spencer_ai.py", W, H, "Bob AI")
         elif idx == 1: games = scan_games(tile_sz); toast, toast_t = "Games Rescanned!", 1.8
         elif idx == 2: toast, toast_t = toggle_wifi(), 2.0
@@ -73,7 +78,7 @@ def main():
         pygame.draw.rect(screen, tuple(user.get("color", [230, 55, 70])), u_rect, border_radius=23)
         utxt = font_sm.render(f"{user['name']} ({user['age']}+) [U]", True, (255, 255, 255))
         screen.blit(utxt, (u_rect.centerx - utxt.get_width() // 2, u_rect.centery - utxt.get_height() // 2))
-        clk = font_lg.render(time.strftime("%I:%M %p"), True, fg)
+        clk = font_lg.render(f"{OS_VERSION}  {time.strftime('%I:%M %p')}", True, fg)
         screen.blit(clk, (W - clk.get_width() - 28, 20))
 
         cy, tile_rects = int(H * 0.34), []
@@ -105,18 +110,21 @@ def main():
             screen.blit(tl, (W // 2 - tl.get_width() // 2, int(H * 0.74)))
 
         for ev in pygame.event.get():
-            if ev.type == pygame.QUIT or (ev.type == pygame.KEYDOWN and ev.key == pygame.K_ESCAPE): pygame.quit(); sys.exit(0)
+            if ev.type == pygame.QUIT or (ev.type == pygame.KEYDOWN and ev.key == pygame.K_ESCAPE):
+                play_back(); pygame.quit(); sys.exit(0)
             elif ev.type == pygame.KEYDOWN:
-                if ev.key == pygame.K_DOWN: focus_dock = True
-                elif ev.key == pygame.K_UP: focus_dock = False
+                if ev.key == pygame.K_DOWN: focus_dock = True; play_tick()
+                elif ev.key == pygame.K_UP: focus_dock = False; play_tick()
                 elif ev.key == pygame.K_LEFT:
+                    play_tick()
                     if focus_dock: dock_idx = (dock_idx - 1) % 6
                     elif games: sel = (sel - 1) % len(games)
                 elif ev.key == pygame.K_RIGHT:
+                    play_tick()
                     if focus_dock: dock_idx = (dock_idx + 1) % 6
                     elif games: sel = (sel + 1) % len(games)
                 elif ev.key == pygame.K_u:
-                    u2 = run_signin_screen(screen, clock, W, H, TS)
+                    play_select(); u2 = run_signin_screen(screen, clock, W, H, TS)
                     if u2: user = u2
                 elif ev.key in (pygame.K_RETURN, pygame.K_SPACE):
                     if focus_dock: run_dock_action(dock_idx)
@@ -126,7 +134,7 @@ def main():
                             screen = launch_app(os.path.join(g["path"], g["entry"]), W, H, g["name"])
             elif ev.type == pygame.MOUSEBUTTONDOWN and ev.button == 1:
                 if u_rect.collidepoint(ev.pos):
-                    u2 = run_signin_screen(screen, clock, W, H, TS)
+                    play_select(); u2 = run_signin_screen(screen, clock, W, H, TS)
                     if u2: user = u2
                 for i, r in tile_rects:
                     if r.collidepoint(ev.pos):
@@ -135,7 +143,7 @@ def main():
                             g = games[i]
                             if g["age"] <= user["age"] or ask_parental_pin(screen, clock, W, H, TS, g["name"]):
                                 screen = launch_app(os.path.join(g["path"], g["entry"]), W, H, g["name"])
-                        else: sel = i
+                        else: sel = i; play_tick()
                 for i, _, r in dock_rects:
                     if r.collidepoint(ev.pos): focus_dock = True; dock_idx = i; run_dock_action(i)
         pygame.display.flip()
